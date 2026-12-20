@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Timeline</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --surface: #f5f5f7;
+      --surface-elevated: #fbfbfd;
+      --text: #1d1d1f;
+      --muted: #6e6e73;
+      --hairline: rgba(0, 0, 0, 0.08);
+      --pill-bg: rgba(242, 242, 247, 0.92);
+      --dot-idle: #b8b8c0;
+      --dot-active: #1d1d1f;
+      --nav-height: 56px;
+    }
+
+    * { box-sizing: border-box; }
+
+    html {
+      scroll-behavior: smooth;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow-x: clip;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top 7-tab contents bar */
+    .contents-nav {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      min-height: var(--nav-height);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      background: rgba(255, 255, 255, 0.84);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0.45rem 0.75rem;
+    }
+
+    .contents-tabs {
+      display: flex;
+      gap: 0.35rem;
+      overflow-x: auto;
+      scrollbar-width: none;
+      max-width: 980px;
+      width: 100%;
+      justify-content: safe center;
+      padding: 0.1rem;
+    }
+    .contents-tabs::-webkit-scrollbar { display: none; }
+
+    .contents-tab {
+      flex: 0 0 auto;
+      text-decoration: none;
+      color: var(--muted);
+      font-size: 0.82rem;
+      font-weight: 500;
+      padding: 0.45rem 0.8rem;
+      border-radius: 999px;
+      transition: background-color 0.25s ease, color 0.25s ease;
+      white-space: nowrap;
+    }
+
+    .contents-tab:hover {
+      color: var(--text);
+      background: rgba(0, 0, 0, 0.04);
+    }
+
+    .contents-tab.active {
+      background: var(--text);
+      color: #ffffff;
+    }
+
+    /* Hero */
+    .hero {
+      padding: clamp(5rem, 14vh, 9rem) 1.5rem clamp(3.5rem, 9vh, 6rem);
+      text-align: center;
+      max-width: 760px;
+      margin: 0 auto;
+    }
+
+    .hero h1 {
+      margin: 0 0 1rem;
+      font-size: clamp(2.8rem, 8vw, 4.75rem);
+      letter-spacing: -0.035em;
+      line-height: 1.04;
+      font-weight: 600;
+    }
+
+    .hero p {
+      margin: 0 auto;
+      color: var(--muted);
+      font-size: clamp(1.05rem, 2.2vw, 1.3rem);
+      line-height: 1.55;
+      max-width: 44ch;
+    }
+
+    /* Vertical timeline sections */
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 0 1.25rem clamp(6rem, 14vh, 10rem);
+    }
+
+    .timeline-era {
+      padding-top: clamp(4.5rem, 11vh, 7.5rem);
+      padding-bottom: clamp(2.5rem, 7vh, 4.5rem);
+      border-top: 1px solid var(--hairline);
+      scroll-margin-top: calc(var(--nav-height) + 18px);
+    }
+
+    .timeline-era:first-of-type {
+      border-top: none;
+    }
+
+    .era-label {
+      font-size: clamp(2rem, 5.5vw, 3.25rem);
+      font-weight: 600;
+      letter-spacing: -0.03em;
+      margin: 0 0 clamp(2.5rem, 7vh, 4.5rem);
+    }
+
+    /* Story blocks with generous Apple-style whitespace */
+    .story {
+      margin-bottom: clamp(4rem, 10vh, 6.5rem);
+    }
+
+    .story:last-child {
+      margin-bottom: 0;
+    }
+
+    .story-title {
+      font-size: clamp(1.45rem, 3.4vw, 2.1rem);
+      font-weight: 600;
+      letter-spacing: -0.025em;
+      margin: 0 0 1.15rem;
+    }
+
+    .story-card {
+      background: var(--surface);
+      border-radius: 28px;
+      padding: clamp(1.6rem, 4vw, 2.6rem);
+      border: 1px solid var(--hairline);
+    }
+
+    .story-card p {
+      margin: 0 0 1rem;
+      font-size: clamp(1rem, 1.8vw, 1.12rem);
+      line-height: 1.72;
+      color: var(--text);
+    }
+
+    .story-card p:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Horizontal pill-dot slider for Miss. stories */
+    .pager-shell {
+      position: relative;
+    }
+
+    .pager-viewport {
+      overflow: hidden;
+      border-radius: 28px;
+      border: 1px solid var(--hairline);
+      background: var(--surface);
+    }
+
+    .pager-track {
+      display: flex;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+      touch-action: pan-y pinch-zoom;
+      will-change: transform;
+    }
+
+    .pager-slide {
+      flex: 0 0 100%;
+      padding: clamp(1.6rem, 4vw, 2.6rem);
+      min-height: 260px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .pager-phase {
+      font-size: 0.78rem;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 0.75rem;
+    }
+
+    .pager-slide p {
+      margin: 0 0 1rem;
+      font-size: clamp(1rem, 1.8vw, 1.12rem);
+      line-height: 1.72;
+      color: var(--text);
+    }
+
+    .pager-slide p:last-child {
+      margin-bottom: 0;
+    }
+
+    .pager-controls {
+      display: flex;
+      justify-content: center;
+      margin-top: 1.1rem;
+    }
+
+    .pill-dots {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      padding: 0.55rem 0.85rem;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      border: 1px solid var(--hairline);
+    }
+
+    .pill-dot {
+      appearance: none;
+      border: none;
+      padding: 0;
+      width: 8px;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--dot-idle);
+      cursor: pointer;
+      transition: width 0.35s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.25s ease;
+    }
+
+    .pill-dot[aria-selected="true"] {
+      width: 28px;
+      background: var(--dot-active);
+    }
+
+    /* Scroll-in & scroll-up title reveal */
+    .reveal-title {
+      opacity: 0;
+      transform: translateY(26px);
+      transition: opacity 0.8s cubic-bezier(0.22, 1, 0.36, 1), transform 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .reveal-title.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      .reveal-title { opacity: 1; transform: none; transition: none; }
+      .pager-track, .pill-dot { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <nav class="contents-nav" aria-label="Timeline contents">
+    <div class="contents-tabs" id="contents-tabs">
+      <a class="contents-tab active" href="#feb-2025">Feb 2025</a>
+      <a class="contents-tab" href="#may-2025">May 2025</a>
+      <a class="contents-tab" href="#jul-2025">Jul 2025</a>
+      <a class="contents-tab" href="#oct-2025">Oct 2025</a>
+      <a class="contents-tab" href="#may-2026">May 2026</a>
+      <a class="contents-tab" href="#jul-2026">Jul 2026</a>
+      <a class="contents-tab" href="#sep-2026">Sep 2026</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <h1 class="reveal-title is-visible">Timeline</h1>
+    <p class="reveal-title is-visible">Seven chapters from February 2025 to September 2026. Tap a tab above to jump, or scroll to reveal each story.</p>
+  </header>
+
+  <main>
+    <!-- 1. February 2025 -->
+    <section class="timeline-era" id="feb-2025">
+      <h2 class="era-label reveal-title">February 2025</h2>
+
+      <article class="story" data-pager>
+        <h3 class="story-title reveal-title">Miss. Rapunzel</h3>
+        <div class="pager-shell">
+          <div class="pager-viewport">
+            <div class="pager-track">
+              <div class="pager-slide">
+                <div class="pager-phase">1 / 5 · Phase 1</div>
+                <p>She had blond hair with blue eyes. It was my first time seeing a creature with that form. I tried to deny what was happening in my mind. Here was the process.</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">2 / 5 · Phase 2</div>
+                <p>Mormon missionaries always move as a pair; they always have a partner for themselves. Miss. Rapunzel was partnered with Miss. Another. Miss. Another was also an extraordinarily kind soul. But I found myself subconsciously paying more attention to Rapunzel. I didn’t understand why. There seemed to be no reason for that because the two were identically polite and friendly! (How stupid it is that what made the difference was her long hair dropping on the cute dress! So I tried to avoid being stupid.) As a result, I became self-conscious and talked with her the least. I spent more time with other friends at the church.</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">3 / 5 · Phase 3</div>
+                <p>I decided to let myself be honest. February 14 was coming! Though I was living pay-check to pay-check, I decided to gift her a rose and a piece of chocolate cake. Thank God! I had a 5,000 won coupon for Paris Baguette! So my grand plan fitted my finances perfectly!</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">4 / 5 · Phase 4</div>
+                <p>I found out that Mormon missionaries were prohibited from dating and having unnecessary contact with the opposite gender. It was too late! My heart went too ahead! What should I do?!?! I concluded that I should gift it for the ‘pair’. “Hey, this is for you two. Divide this tiny piece of cake equally.” I cried the day I realised the rule for the missionaries.</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">5 / 5 · Phase 5</div>
+                <p>In the same month, she was assigned to a different city. I was so confused. At that time, I was a huge believer in destiny. 6 other missionaries stayed, only two among the 8 had to leave, and it was her! If I were destined to be with her, why would such a thing happen? Also, missionaries are forbidden to use social media. So I wrote my social media on a small note and gave her. I suggested to her that we should make a pinky promise to meet again by the time her mission would end. ‘Let’s talk about how each other has spent a year!’ I was a little bit worried as I noticed she was hesitant to give her pinky finger. But the oath was made anyway! That made this fool happy enough. (Not really, I was sad the whole day.)</p>
+              </div>
+            </div>
+          </div>
+          <div class="pager-controls">
+            <div class="pill-dots" role="tablist" aria-label="Miss. Rapunzel pages"></div>
+          </div>
+        </div>
+      </article>
+
+      <article class="story">
+        <h3 class="story-title reveal-title">Free food</h3>
+        <div class="story-card">
+          <p>My mind, at that time, was very creative for reducing living costs. I would eat free food samples at the grocery store. Like a lot!</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- 2. May 2025 -->
+    <section class="timeline-era" id="may-2025">
+      <h2 class="era-label reveal-title">May 2025</h2>
+
+      <article class="story">
+        <h3 class="story-title reveal-title">No hair</h3>
+        <div class="story-card">
+          <p>I asked the hairdresser to use the tightest clipper. She double checked, “Really? Do you really want to shave it?” I didn’t get any shock or have any regret. Actually, this was something I always wanted to try.</p>
+          <p>I was searching for the meaning of life since then. I removed all the complexity from my life. I showered only with bar soap. Three t-shirts. Two pairs of shorts. A pair of sweatpants. A Jersey and a hoodie. They were all I would wear! I enjoyed cold showers and freezing myself on the street during the winter.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- 3. July 2025 -->
+    <section class="timeline-era" id="jul-2025">
+      <h2 class="era-label reveal-title">July 2025</h2>
+
+      <article class="story">
+        <h3 class="story-title reveal-title">Jeremy</h3>
+        <div class="story-card">
+          <p>I joined an English study group in Anyang. It was disappointing. Then, I found out that Anyang had a Mormon church too. They advertised it on Insta, and I found it while searching for an English study group. So I gave it another try. There I met Jeremy. He was very different! He became a really good friend to me. He was very emotionally stable and mature. He had the superpower of making everyone welcome and comfortable. He’s cute, gentle, handsome, and intelligent. He plays the guitar very well. He’s someone you should date at least once in your next five lifetimes. He’s perfect except that he’s Mormon.</p>
+          <p>+ He liked my buzz.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- 4. October 2025 -->
+    <section class="timeline-era" id="oct-2025">
+      <h2 class="era-label reveal-title">October 2025</h2>
+
+      <article class="story">
+        <h3 class="story-title reveal-title">Sam</h3>
+        <div class="story-card">
+          <p>I was a stalker of Sam. I no longer panicked when a friend moved somewhere. I realised that I could just follow wherever he went. I would take trains for two hours to see him almost every week.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- 5. May 2026 -->
+    <section class="timeline-era" id="may-2026">
+      <h2 class="era-label reveal-title">May 2026</h2>
+
+      <article class="story">
+        <h3 class="story-title reveal-title">Goodbye Sam</h3>
+        <div class="story-card">
+          <p>My life got boring when he suddenly went back to America.</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- 6. July 2026 -->
+    <section class="timeline-era" id="jul-2026">
+      <h2 class="era-label reveal-title">July 2026</h2>
+
+      <article class="story">
+        <h3 class="story-title reveal-title">Meet-ups</h3>
+        <div class="story-card">
+          <p>I started to join some meet-ups. It was fun at first. I learnt that Mormons were not the only foreigners I could meet in Korea. But the first few experiences weren’t super good. I felt like I couldn’t fully engage in the conversation. I would just try out one meet-up after another, to see if one was any different!</p>
+        </div>
+      </article>
+
+      <article class="story" data-pager>
+        <h3 class="story-title reveal-title">Miss. Fly</h3>
+        <div class="pager-shell">
+          <div class="pager-viewport">
+            <div class="pager-track">
+              <div class="pager-slide">
+                <div class="pager-phase">1 / 5 · The Table</div>
+                <p>She loved traveling to Vietnam and wanted to become a flight attendant. The whole story regarding her started at the table on which I thought I wouldn’t put a coffee cup again. I noticed she was a kind and bright soul. But I didn’t have extra conscious thoughts about her. I just knew something: if nothing was going to happen after the meet-up, I wouldn’t get to see her again.</p>
+                <p>She talked about her travel stories. How she easily made new friends in Vietnam. How she said ‘You are cute’ in Thai to a baby and received a gift from her mother. She could approach people without scaring them. I envied her life.</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">2 / 5 · The Subway</div>
+                <p>I told the people at my table that I was joining another meet-up in Itaewon. She seemed very interested and asked me if she could follow me.</p>
+                <p>We took the subway to Itaewon. There was an empty seat, and I let her take it. “I love standing.” Well, it wasn’t a lie. I would’ve given away the seat even if she weren’t a lady, in order to fulfil my utilitarian virtue. I was standing right in front of her seat, while slightly worrying if I was making her uncomfortable. But it would be ridiculous to stay away as if she smelled stinky. At the next stop, some seats on the other side became empty. She told me to take one over there. ‘Yes, it was definitely uncomfortable that she is sending me away to the other side.’</p>
+                <p>Well, then was written a legend. She stood up from her seat, walked across the hall, and came to the seat next to me. That small gesture made this monkey happy. Then, she asked for my Kakao, which meant we were not close enough to share Insta or phone number, but we needed a way to message each other. Her clothes touched my clothes. (Whoo-hee!) It was my first time to take the subway with someone. It was so much fun!</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">3 / 5 · Itaewon &amp; Ice Cream</div>
+                <p>We arrived in Itaewon and were going to the pub. It was my first time walking side by side with a woman and having a conversation. She spoke highly of me. She also knew about the BDESE, the university degree test. I told her that I was studying English literature for this exam. She said many people just chose business administration because it’s just the easiest way to get a college degree. She appreciated my passion for learning what I cared about. (Well, now I’m aiming for business administration while giving up on English literature because a woman told me to do so.)</p>
+                <p>I asked her if she had tried out the Turkish ice cream as we were passing by the shop. (I wanted to buy her an ice cream.) She was on a diet because she was required to lose weight to meet the standard for flight attendants. She said she would gain weight again after getting the job. A typical way of cheesy men reacting to that saying would be ‘You don’t need to lose any weight. You already look good.’ But I think that has no point because it was the airline company that required losing weight. Also, I don’t judge women’s appearance, neither in their hearing nor behind their back. I just said, “That’s wise plan.” I just appreciated the wisdom of her strategy.</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">4 / 5 · Silence at the Buffet</div>
+                <p>The meet-up was going to run until very late at night. At around 9:30, I told her that I was leaving soon. She told me to text later. I did. During the whole night and the next morning, I was so happy with this spontaneous and coincidental situation. She didn’t reply the next day and the next day. On the third day, I got the intuitive feeling that my destiny with her was no longer available. It was when I was eating at a buffet. I realised I was losing memory of her face and her voice. I cried and kept eating.</p>
+                <p>I don’t remember what she looked like. So I think it’s safe to assume she looked like a fly. She loves airplanes. It makes sense.</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">5 / 5 · Epilogue</div>
+                <p>(Miss. Fly eventually replied. She even told me that she finally became a flight attendant. But I couldn’t see her again in person.)</p>
+              </div>
+            </div>
+          </div>
+          <div class="pager-controls">
+            <div class="pill-dots" role="tablist" aria-label="Miss. Fly pages"></div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <!-- 7. September 2026 -->
+    <section class="timeline-era" id="sep-2026">
+      <h2 class="era-label reveal-title">September 2026</h2>
+
+      <article class="story" data-pager>
+        <h3 class="story-title reveal-title">Miss. Grunch</h3>
+        <div class="pager-shell">
+          <div class="pager-viewport">
+            <div class="pager-track">
+              <div class="pager-slide">
+                <div class="pager-phase">1 / 4 · Jongno in the Rain</div>
+                <p>What counts as a date? Do people say ‘would you go on a date with me’ to ask for a date? Anyway, Miss. Grunch was the first woman whom I’ve seen for two days in a row, or the first one who agreed to see me one-on-one.</p>
+                <p>The first date was horrible. It rained. I wasn’t really having fun though I had a sort of excitement. She didn’t seem happy either. I told her that I knew a pretty place I found on the internet. I read that Jongro was selected as the most beautiful place in the world. I had to learn that Jongro was very big and which part of Jongro mattered a lot. I took her to a very ugly area which had nothing. We found a cafe in the ugly neighbourhood. The cafe was ugly too. We got some drinks and talked. It was awkward, and we were getting bored. After thirty minutes, she asked if she could go home. Yes, there seemed to be no way for me to properly finish this unplanned date. That’s how my first-ever exciting yet horrible date was completed. ‘Maybe dating isn’t a thing for me. Do I have the destiny of being unable to date anyone?!?!’</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">2 / 4 · Pancakes &amp; Kiwis</div>
+                <p>Later, I learnt that the problem was just having no plan (or a horrible date plan) for what to do. We eventually got to have much fun. One day, we went to have some fluffy pancakes. She wanted strawberries for the fruit topping, but they only had other fruits. I assumed she would be happy if I could get her some strawberries. Next time, we were meeting again, and I left home early to visit some fruit shops and grocery stores. Strawberries were all out of stock; they were out of season. I met her anyway, and, when the time came for saying goodbye, I asked her what other fruits she liked. She said kiwi, and I bought her some kiwis at a grocery store. I think this made her really happy.</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">3 / 4 · The Confession</div>
+                <p>The next day, she texted me that she was getting to like me. I replied that I was glad to hear that, and that I also had a good feeling for her, which I said I wasn’t going to say. She kept telling me to take courage and encouraged me to say it. I told her that I would, then, say it in person; I really did.</p>
+                <p>Many things happened, and we talked about this agenda one more time. Long story short, she couldn’t be with me because (1) she can’t live with a farmer. (2) I’m too young, so is my fashion. So it makes people think that, when I stand next to her, she is stealing a naive young boy. (3) She’s emotionally hurt, so she doesn’t want to hurt me. There must be a sociological reason why confession takes much courage; it has a huge risk! I knew I shouldn’t bite the bait. But she kept reassuring me that it was totally fine for me to say what’s on my mind. She totally tricked me!</p>
+              </div>
+              <div class="pager-slide">
+                <div class="pager-phase">4 / 4 · Friends</div>
+                <p>She doesn’t like waking up to the alarm in the morning. She sometimes has things to complain about, and I become a good listener for her. She said she’s like Grunch. This was how I became friends with Miss. Grunch.</p>
+              </div>
+            </div>
+          </div>
+          <div class="pager-controls">
+            <div class="pill-dots" role="tablist" aria-label="Miss. Grunch pages"></div>
+          </div>
+        </div>
+      </article>
+    </section>
+  </main>
+
+  <script>
+    // Scroll-down & scroll-up title reveal
+    const revealTitles = document.querySelectorAll(".reveal-title");
+    let lastScrollY = window.scrollY;
+
+    const titleObserver = new IntersectionObserver(
+      (entries) => {
+        const scrollingUp = window.scrollY < lastScrollY;
+        lastScrollY = window.scrollY;
+
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+          } else if (scrollingUp && entry.boundingClientRect.top > window.innerHeight * 0.5) {
+            entry.target.classList.remove("is-visible");
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -40px 0px" }
+    );
+
+    revealTitles.forEach((el) => titleObserver.observe(el));
+
+    // Highlight active tab in the top 7-tab contents bar
+    const sections = document.querySelectorAll(".timeline-era");
+    const tabs = document.querySelectorAll(".contents-tab");
+
+    const sectionObserver = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const id = entry.target.id;
+          tabs.forEach((tab) => {
+            tab.classList.toggle("active", tab.getAttribute("href") === `#${id}`);
+          });
+        });
+      },
+      { rootMargin: "-22% 0px -60% 0px" }
+    );
+
+    sections.forEach((sec) => sectionObserver.observe(sec));
+
+    // Pill-shaped dot pagers + touch swipe for Miss. stories
+    document.querySelectorAll("[data-pager]").forEach((story) => {
+      const track = story.querySelector(".pager-track");
+      const slides = Array.from(story.querySelectorAll(".pager-slide"));
+      const dotsContainer = story.querySelector(".pill-dots");
+      let index = 0;
+
+      const dots = slides.map((_, i) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "pill-dot";
+        btn.setAttribute("role", "tab");
+        btn.setAttribute("aria-label", `Go to part ${i + 1} of ${slides.length}`);
+        btn.setAttribute("aria-selected", i === 0 ? "true" : "false");
+        btn.addEventListener("click", () => goTo(i));
+        dotsContainer.appendChild(btn);
+        return btn;
+      });
+
+      function goTo(nextIndex) {
+        index = Math.max(0, Math.min(slides.length - 1, nextIndex));
+        track.style.transform = `translateX(-${index * 100}%)`;
+        dots.forEach((dot, i) => {
+          dot.setAttribute("aria-selected", i === index ? "true" : "false");
+        });
+      }
+
+      let startX = 0;
+      let startY = 0;
+      let tracking = false;
+
+      track.addEventListener("touchstart", (e) => {
+        const touch = e.touches[0];
+        startX = touch.clientX;
+        startY = touch.clientY;
+        tracking = true;
+      }, { passive: true });
+
+      track.addEventListener("touchend", (e) => {
+        if (!tracking) return;
+        tracking = false;
+        const touch = e.changedTouches[0];
+        const dx = touch.clientX - startX;
+        const dy = touch.clientY - startY;
+
+        if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+          goTo(dx < 0 ? index + 1 : index - 1);
+        }
+      }, { passive: true });
+    });
+  </script>
+</body>
+</html>
